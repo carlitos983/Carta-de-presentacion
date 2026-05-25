@@ -1,0 +1,21 @@
+CARTA DE PRESENTACIÓN - Gráfica Silvestre
+=========================================
+
+PASO 1 (solo una vez)
+  Doble clic en PREPARAR.bat
+  (o: python extraer-assets-presentacion.py)
+
+  Usa el PDF en Descargas:
+  CARTA_DE_PRESENTACION 4 pag-1.pdf
+
+PASO 2
+  Abra index.html (doble clic está bien)
+
+  Escriba el cliente → Generar PDF
+
+Archivos que crea el paso 1:
+  plantilla-embed.js  ← necesario para abrir index.html directo
+  plantilla.pdf
+  config.js
+
+Para GitHub: suba index.html, config.js, plantilla-embed.js

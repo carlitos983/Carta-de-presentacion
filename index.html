@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Carta de Presentación – Gráfica Silvestre</title>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #f0f2f5; font-family: -apple-system, 'Segoe UI', Arial, sans-serif; padding: 0 0 60px; -webkit-text-size-adjust: 100%; }
+.topbar { background: #1a3a5c; color: white; text-align: center; padding: 16px 20px 12px; }
+.topbar h1 { font-size: 1.25rem; font-weight: 700; }
+.topbar p { font-size: 0.78rem; opacity: 0.65; margin-top: 3px; }
+.section { background: white; margin: 14px 12px 0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.section-title { background: #1a3a5c; color: white; padding: 10px 16px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }
+.section-body { padding: 14px 16px; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.field:last-child { margin-bottom: 0; }
+label { font-size: 0.7rem; color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+input { -webkit-appearance: none; appearance: none; border: 1.5px solid #dde1e7; border-radius: 8px; font-size: 1rem; padding: 11px 12px; font-family: inherit; color: #222; background: #fafbfc; outline: none; width: 100%; }
+input:focus { border-color: #1a3a5c; background: white; }
+input[readonly] { color: #555; background: #eef1f5; }
+.hint { font-size: 0.78rem; color: #888; background: #f0f4f8; border-radius: 8px; padding: 8px 12px; line-height: 1.45; }
+.btn-generate { display: block; width: calc(100% - 24px); margin: 16px 12px 0; background: #c0392b; color: white; border: none; border-radius: 12px; padding: 17px; font-size: 1.05rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+.btn-generate:active { opacity: 0.85; }
+.btn-generate:disabled { opacity: 0.55; cursor: wait; }
+.ios-hint { background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; padding: 11px 14px; font-size: 0.82rem; color: #555; margin: 12px 12px 0; line-height: 1.5; display: none; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: flex-end; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal-box { background: white; border-radius: 18px 18px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 500px; text-align: center; }
+.modal-box h2 { font-size: 1.1rem; color: #1a3a5c; margin-bottom: 8px; }
+.modal-box p { font-size: 0.88rem; color: #555; margin-bottom: 20px; line-height: 1.6; }
+.modal-btn { display: block; width: 100%; padding: 14px; border-radius: 10px; border: none; font-size: 1rem; font-weight: 700; font-family: inherit; cursor: pointer; background: #1a3a5c; color: white; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>&#128236; Carta de Presentación</h1>
+  <p>Gráfica Silvestre — 4 páginas (PDF vectorial)</p>
+</div>
+
+<div class="ios-hint" id="iosHint">
+  En iPhone el PDF se abre en otra pestaña. Use <strong>Compartir</strong> para enviarlo por WhatsApp o guardarlo.
+</div>
+
+<div class="section" id="logoSection" style="display:none">
+  <div class="section-title">Plantilla PDF</div>
+  <div class="section-body">
+    <p class="hint">Una sola vez, en esta carpeta ejecute:<br><strong>python extraer-assets-presentacion.py</strong><br>o doble clic en <strong>PREPARAR.bat</strong><br><br>Usa su PDF: <em>CARTA_DE_PRESENTACION 4 pag-1.pdf</em> en Descargas.</p>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">Destinatario</div>
+  <div class="section-body">
+    <div class="field">
+      <label>Cliente / institución</label>
+      <input type="text" id="cliente" placeholder="Ej. Ministerio de Educación" autocomplete="organization" />
+    </div>
+    <div class="field">
+      <label>Fecha (automática)</label>
+      <input type="text" id="fecha" readonly />
+    </div>
+    <p class="hint">Calidad igual al PDF original (sin convertir a imagen). Solo se escribe el cliente y la fecha en la primera página.</p>
+  </div>
+</div>
+
+<button type="button" class="btn-generate" id="btnGenerar">&#128196; Generar PDF (4 páginas)</button>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <h2>PDF generado</h2>
+    <p>Carta de presentación lista para compartir o imprimir.</p>
+    <button type="button" class="modal-btn" onclick="cerrarModal()">Entendido</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+if (typeof PLANTILLA_B64 === 'undefined') { var PLANTILLA_B64 = null; }
+
+function cargarPlantillaEmbed(done) {
+  if (PLANTILLA_B64) { done(); return; }
+  var s = document.createElement('script');
+  s.src = 'plantilla-embed.js';
+  s.onload = done;
+  s.onerror = function() { PLANTILLA_B64 = null; done(); };
+  document.head.appendChild(s);
+}
+
+var onIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+if (onIOS) document.getElementById('iosHint').style.display = 'block';
+
+var plantillaLista = false;
+var plantillaBytesCache = null;
+
+function base64ToBytes(b64) {
+  var bin = atob(b64);
+  var len = bin.length;
+  var out = new Uint8Array(len);
+  for (var i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+function fechaCartaLima() {
+  var meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  var now = new Date();
+  try {
+    var parts = new Intl.DateTimeFormat('es-PE', {
+      month: 'numeric', year: 'numeric', timeZone: 'America/Lima'
+    }).formatToParts(now);
+    var mes = parseInt(parts.find(function(p) { return p.type === 'month'; }).value, 10) - 1;
+    var anio = parts.find(function(p) { return p.type === 'year'; }).value;
+    return 'Lima, ' + meses[mes] + ' del ' + anio;
+  } catch (e) {
+    return 'Lima, ' + meses[now.getMonth()] + ' del ' + now.getFullYear();
+  }
+}
+
+function initFecha() {
+  document.getElementById('fecha').value = fechaCartaLima();
+}
+
+function baselineFromTop(pageH, topBaseline) {
+  return pageH - topBaseline;
+}
+
+function comprobarPlantilla() {
+  var sec = document.getElementById('logoSection');
+  if (PLANTILLA_B64) {
+    plantillaLista = true;
+    plantillaBytesCache = base64ToBytes(PLANTILLA_B64);
+  }
+  if (sec) sec.style.display = plantillaLista ? 'none' : 'block';
+}
+
+async function obtenerPlantillaBytes() {
+  if (plantillaBytesCache) return plantillaBytesCache;
+  if (PLANTILLA_B64) {
+    plantillaBytesCache = base64ToBytes(PLANTILLA_B64);
+    return plantillaBytesCache;
+  }
+  var url = (typeof PLANTILLA_PDF !== 'undefined' ? PLANTILLA_PDF : 'plantilla.pdf');
+  var r = await fetch(url);
+  if (!r.ok) throw new Error('No se encontró plantilla. Ejecute extraer-assets-presentacion.py');
+  plantillaBytesCache = await r.arrayBuffer();
+  return plantillaBytesCache;
+}
+
+function validar() {
+  if (!plantillaLista) {
+    alert('Falta la plantilla.\n\nEn esta carpeta ejecute:\n  python extraer-assets-presentacion.py\n\n(o PREPARAR.bat)\n\nPDF en Descargas:\nCARTA_DE_PRESENTACION 4 pag-1.pdf');
+    return false;
+  }
+  if (!document.getElementById('cliente').value.trim()) {
+    alert('Ingrese el nombre del cliente o institución.');
+    return false;
+  }
+  return true;
+}
+
+async function generarPDF() {
+  if (!validar()) return;
+
+  var btn = document.getElementById('btnGenerar');
+  btn.disabled = true;
+  btn.textContent = 'Generando…';
+
+  try {
+    var cliente = document.getElementById('cliente').value.trim();
+    var fechaTxt = fechaCartaLima();
+    var bytes = await obtenerPlantillaBytes();
+    var pdfDoc = await PDFLib.PDFDocument.load(bytes);
+    var fontBold = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+    var pages = pdfDoc.getPages();
+    var page1 = pages[0];
+    var size = page1.getSize();
+    var h = size.height;
+
+    var cx = typeof CLIENTE_X_PT !== 'undefined' ? CLIENTE_X_PT : 60;
+    var cyBase = typeof CLIENTE_BASELINE_TOP_PT !== 'undefined' ? CLIENTE_BASELINE_TOP_PT : 306;
+    var cs = typeof CLIENTE_SIZE_PT !== 'undefined' ? CLIENTE_SIZE_PT : 14;
+    var fxRight = typeof FECHA_RIGHT_PT !== 'undefined' ? FECHA_RIGHT_PT : 531.65;
+    var fyBase = typeof FECHA_BASELINE_TOP_PT !== 'undefined' ? FECHA_BASELINE_TOP_PT : 273.84;
+    var fs = typeof FECHA_SIZE_PT !== 'undefined' ? FECHA_SIZE_PT : 13.2;
+
+    page1.drawText(cliente, {
+      x: cx,
+      y: baselineFromTop(h, cyBase),
+      size: cs,
+      font: fontBold,
+      color: PDFLib.rgb(0, 0, 0)
+    });
+
+    var fechaW = fontBold.widthOfTextAtSize(fechaTxt, fs);
+    page1.drawText(fechaTxt, {
+      x: fxRight - fechaW,
+      y: baselineFromTop(h, fyBase),
+      size: fs,
+      font: fontBold,
+      color: PDFLib.rgb(0, 0, 0)
+    });
+
+    var out = await pdfDoc.save();
+    var blob = new Blob([out], { type: 'application/pdf' });
+    var nombre = 'Carta_Presentacion_' + (cliente.replace(/[^\w\sáéíóúñÁÉÍÓÚÑ-]/gi, '').trim().substring(0, 40).replace(/\s+/g, '_') || 'cliente') + '.pdf';
+
+    if (onIOS) {
+      window.open(URL.createObjectURL(blob), '_blank');
+    } else {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = nombre;
+      a.click();
+      setTimeout(function() { URL.revokeObjectURL(a.href); }, 4000);
+    }
+    document.getElementById('modalOverlay').classList.add('show');
+  } catch (err) {
+    alert('Error al generar el PDF:\n' + (err.message || err) + '\n\nSi no ejecutó el script de preparación, use PREPARAR.bat o python extraer-assets-presentacion.py');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '\uD83D\uDCC4 Generar PDF (4 p\u00e1ginas)';
+  }
+}
+
+function cerrarModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+}
+
+document.getElementById('btnGenerar').addEventListener('click', function() { generarPDF(); });
+initFecha();
+cargarPlantillaEmbed(comprobarPlantilla);
+</script>
+</body>
+</html>
